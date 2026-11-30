@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DSA Master",
-  "version": "1.0.4",
+  "version": "1.0.6",
   "description": "Track your LeetCode and GFG submissions with spaced repetition",
   "homepage_url": "https://dsa-master-bice.vercel.app",
   "icons": {
@@ -18,7 +18,6 @@
   },
   "permissions": [
     "storage",
-    "activeTab",
     "cookies"
   ],
   "host_permissions": [

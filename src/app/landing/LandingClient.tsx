@@ -431,6 +431,8 @@ function Hero() {
             <motion.div {...item(0.74)} style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
               <a
                 href={CHROME_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 style={{
                   background: GRADIENT,
                   color: '#0d1117',
@@ -1154,6 +1156,8 @@ function FinalCTA() {
           <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginTop: 34, flexWrap: 'wrap' }}>
             <motion.a
               href={CHROME_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16 }}
               whileInView={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-80px' }}
