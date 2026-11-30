@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createServerClient } from '@supabase/ssr'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { corsHeaders, handleOptions } from '@/lib/cors'
@@ -14,8 +14,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing fields' }, { status: 400, headers: corsHeaders() })
     }
 
-    // Server client for auth verification (uses cookies)
-    const supabase = await createClient()
+    type CookieWithOptions = {
+      name: string
+      value: string
+      options: Record<string, unknown>
+    }
+
+    const cookiesToSet: CookieWithOptions[] = []
+    const responseHeaders: Record<string, string> = {}
+
+    // Server client for auth verification (uses request cookies)
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll: () => request.cookies.getAll(),
+          setAll(cookies, headers) {
+            cookiesToSet.push(...cookies)
+            Object.assign(responseHeaders, headers)
+          },
+        },
+      },
+    )
 
     // Verify OTP
     const { data: verifyData, error: verifyError } = await supabase.auth.verifyOtp({
@@ -67,25 +88,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No session returned' }, { status: 500, headers: corsHeaders() })
     }
 
-    // Set proper Supabase auth cookies for middleware
-    const projectRef = process.env.NEXT_PUBLIC_SUPABASE_URL!.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1]
-    const accessTokenCookie = projectRef ? `sb-${projectRef}-auth-token` : 'sb-access-token'
-    const refreshTokenCookie = projectRef ? `sb-${projectRef}-auth-token.0` : 'sb-refresh-token'
-
-    const response = NextResponse.json({ success: true, user, session }, { headers: corsHeaders() })
-    response.cookies.set(accessTokenCookie, session.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: session.expires_in,
-    })
-    response.cookies.set(refreshTokenCookie, session.refresh_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 30,
+    // Set properly encoded Supabase auth cookies for middleware
+    const response = NextResponse.json(
+      { success: true, user, session },
+      { headers: { ...corsHeaders(), ...responseHeaders } },
+    )
+    cookiesToSet.forEach(({ name, value, options }) => {
+      response.cookies.set(name, value, options)
     })
 
     return response

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { getRankInfo } from '@/lib/rank'
 
 interface Problem {
@@ -48,6 +49,8 @@ interface Props {
   userName: string
   unreviewedProblems: UnreviewedProblem[]
   unreviewedCount: number
+  apiToken: string
+  extensionConnected: boolean
 }
 
 const BG = '#0d1117'
@@ -407,9 +410,110 @@ function CodingStreakHeatmap({ activityData, currentStreak, longestStreak, strea
   )
 }
 
+function ExtensionSetupBanner({ apiToken }: { apiToken: string }) {
+  const router = useRouter()
+  const [copied, setCopied] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+
+  if (dismissed) return null
+
+  function copyToken() {
+    navigator.clipboard.writeText(apiToken).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }).catch(() => {})
+  }
+
+  return (
+    <div style={{
+      background: `linear-gradient(135deg, ${PURPLE}12, ${BLUE}10)`,
+      border: `1px solid ${PURPLE}40`, borderRadius: 14, padding: '20px 22px',
+      display: 'flex', flexDirection: 'column', gap: 16,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{
+            width: 40, height: 40, borderRadius: 10, flexShrink: 0,
+            background: `${PURPLE}20`, border: `1px solid ${PURPLE}40`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={PURPLE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <div>
+            <div style={{ color: TEXT, fontSize: 16, fontWeight: 800 }}>Connect your Chrome extension</div>
+            <div style={{ color: SUBTEXT, fontSize: 13, marginTop: 3 }}>Copy your token, paste it in the extension popup, and click Connect.</div>
+          </div>
+        </div>
+        <button
+          onClick={() => setDismissed(true)}
+          title="Dismiss"
+          style={{ background: 'transparent', border: 'none', color: MUTED, cursor: 'pointer', padding: 4, lineHeight: 0 }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 0, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, maxWidth: 520 }}>
+        <code style={{ flex: 1, minWidth: 0, padding: '12px 14px', color: GOLD, fontFamily: MONO, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{apiToken}</code>
+        <button
+          onClick={copyToken}
+          style={{
+            flexShrink: 0, padding: '12px 18px', border: 'none', borderRadius: '0 10px 10px 0',
+            cursor: 'pointer', fontFamily: MONO, fontSize: 12, fontWeight: 700,
+            background: copied ? `${GREEN}22` : `${GOLD}18`, color: copied ? GREEN : GOLD,
+          }}
+        >
+          {copied ? '✓ Copied' : 'Copy Token'}
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 24px' }}>
+        {[
+          'Install the DSA Master Chrome extension',
+          'Click the extension icon in your toolbar',
+          'Paste the token above and click Connect',
+        ].map((step, i) => (
+          <div key={step} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{
+              width: 20, height: 20, borderRadius: 999, flexShrink: 0,
+              background: `${PURPLE}20`, border: `1px solid ${PURPLE}40`,
+              color: PURPLE, fontFamily: MONO, fontSize: 10, fontWeight: 800,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>{i + 1}</span>
+            <span style={{ color: '#b0b8c1', fontSize: 12.5 }}>{step}</span>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+        <a
+          href="https://chromewebstore.google.com/detail/dsa-master/gachhhhhpodhailoegmookepbgfljaod"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            background: GRADIENT, color: BG, fontWeight: 800, fontSize: 12,
+            padding: '9px 16px', borderRadius: 9, textDecoration: 'none',
+          }}
+        >Add to Chrome</a>
+        <button
+          onClick={() => router.refresh()}
+          style={{
+            background: 'transparent', color: BLUE, border: `1px solid ${BLUE}40`,
+            borderRadius: 9, padding: '9px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+          }}
+        >I&apos;ve connected — check again</button>
+        <Link href="/settings" style={{ color: SUBTEXT, fontSize: 12, textDecoration: 'none' }}>More details in Settings →</Link>
+      </div>
+    </div>
+  )
+}
+
 export default function DashboardClient({
   shownProblems, queueCount, overdueCount, recentProblems, dailyCommitment, isBacklogged,
   totalCount, streak, longestStreak, streakActive, activityData, streakWindow, userName, unreviewedProblems, unreviewedCount,
+  apiToken, extensionConnected,
 }: Props) {
   const totalReviewed = recentProblems.reduce((a, p) => a + (p.review_count ?? 0), 0);
   const rankInfo = getRankInfo(totalCount);
@@ -560,6 +664,8 @@ export default function DashboardClient({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'relative' }}>
+          {!extensionConnected && <ExtensionSetupBanner apiToken={apiToken} />}
+
           {isBacklogged && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(210,153,34,0.06)', border: '1px solid rgba(210,153,34,0.18)', borderRadius: 12, padding: '12px 16px' }}>
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

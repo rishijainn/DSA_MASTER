@@ -18,7 +18,7 @@ export default async function DashboardPage() {
 
   // Run all independent queries in parallel
   const [settingsRes, todayRes, overdueRes, allRes, countRes, reviewRes, problemRes, unreviewedRes, unreviewedCountRes] = await Promise.all([
-    supabase.from("user_settings").select("daily_commitment, current_streak, longest_streak, last_activity_date, username").eq("user_id", user.id).single(),
+    supabase.from("user_settings").select("daily_commitment, current_streak, longest_streak, last_activity_date, username, api_token, extension_connected").eq("user_id", user.id).single(),
     supabase.from("problems").select("*").eq("user_id", user.id).eq("next_review_date", today).order("next_review_date", { ascending: true }),
     supabase.from("problems").select("*", { count: "exact", head: true }).eq("user_id", user.id).lt("next_review_date", today),
     supabase.from("problems").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
@@ -146,6 +146,8 @@ export default async function DashboardPage() {
       userName={userName}
       unreviewedProblems={unreviewedProblems}
       unreviewedCount={unreviewedCount}
+      apiToken={settings?.api_token ?? ''}
+      extensionConnected={Boolean(settings?.extension_connected)}
     />
   );
 }
