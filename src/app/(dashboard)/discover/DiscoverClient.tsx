@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { type Pattern, type Problem } from '@/lib/patterns'
+import { ChevronDown, Search, ArrowUpDown } from 'lucide-react'
 
 interface ExtendedPattern extends Pattern {
   totalProblems: number
@@ -20,15 +21,14 @@ const BG = '#0d1117'
 const CARD = '#161b22'
 const BORDER = '#21262d'
 const TEXT = '#e6edf3'
-const SUBTEXT = '#8b949e'
-const MUTED = '#484f58'
+const SUBTEXT = '#9ca3af'
+const MUTED = '#6b7280'
 const BLUE = '#58a6ff'
-const PURPLE = '#a78bfa'
 const GREEN = '#3fb950'
-const GOLD = '#d29922'
-const RED = '#f85149'
-const GRADIENT = 'linear-gradient(135deg, #58a6ff, #a78bfa)'
 const MONO = '"SF Mono", "Fira Code", "Monaco", monospace'
+
+const RING_TRACK = '#21262d'
+const RING_MUTED = '#484f58'
 
 function getAllProblems(pattern: ExtendedPattern): Problem[] {
   return pattern.problems
@@ -40,75 +40,107 @@ function isProblemCompleted(problem: Problem, completedUrls: Set<string>, comple
   return completedUrls.has(problem.leetcode_url) || completedTitles.has(problem.title.toLowerCase().replace(/[^a-z0-9]/g, ''))
 }
 
-function getDifficultyColor(title: string): string {
-  const lower = title.toLowerCase()
-  if (lower.includes('hard') || lower.includes('difficult')) return RED
-  if (lower.includes('medium')) return GOLD
-  return BLUE
+function ProgressRing({ progress, size = 40, strokeWidth = 3 }: { progress: number; size?: number; strokeWidth?: number }) {
+  const radius = (size - strokeWidth) / 2
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference - (progress / 100) * circumference
+
+  const isComplete = progress === 100
+  const isEmpty = progress === 0
+
+  let strokeColor: string
+  if (isComplete) strokeColor = GREEN
+  else if (isEmpty) strokeColor = RING_MUTED
+  else strokeColor = BLUE
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      style={{ transform: 'rotate(-90deg)', overflow: 'visible' }}
+      aria-label={`${progress}% complete`}
+      role="img"
+    >
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke={RING_TRACK}
+        strokeWidth={strokeWidth}
+      />
+      {!isEmpty && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          style={{
+            transition: 'stroke-dashoffset 0.4s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.2s',
+          }}
+        />
+      )}
+      <text
+        x={size / 2}
+        y={size / 2 + 4}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily={MONO}
+        fontSize={size * 0.28}
+        fontWeight={600}
+        fill={isComplete ? GREEN : isEmpty ? MUTED : TEXT}
+        style={{ userSelect: 'none' }}
+      >
+        {progress}%
+      </text>
+      {isComplete && (
+        <g transform={`translate(${size / 2}, ${size / 2})`}>
+          <circle r={radius * 0.6} fill={GREEN} />
+          <polyline
+            points="-4 0 0 4 5 -5"
+            fill="none"
+            stroke="#0d1117"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+      )}
+    </svg>
+  )
 }
 
-function Checkbox({ checked, onChange, disabled = false }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
+function Checkbox({ checked, onChange }: { checked: boolean; onChange: () => void }) {
   return (
     <button
       onClick={onChange}
-      disabled={disabled}
       style={{
-        width: 20,
-        height: 20,
-        borderRadius: 5,
+        width: 18,
+        height: 18,
+        borderRadius: 4,
         border: `2px solid ${checked ? GREEN : BORDER}`,
         background: checked ? GREEN : 'transparent',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        transition: 'all 0.15s ease',
+        cursor: 'pointer',
+        transition: 'border-color 0.15s, background 0.15s',
         flexShrink: 0,
-        opacity: disabled ? 0.5 : 1,
       }}
       aria-pressed={checked}
       aria-label={checked ? 'Mark as incomplete' : 'Mark as complete'}
     >
       {checked && (
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0d1117" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0d1117" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="20 6 9 17 4 12" />
         </svg>
       )}
     </button>
-  )
-}
-
-function ProgressRing({ progress, size = 48, strokeWidth = 4 }: { progress: number; size?: number; strokeWidth?: number }) {
-  const radius = (size - strokeWidth) / 2
-  const circumference = 2 * Math.PI * radius
-  const offset = circumference - (progress / 100) * circumference
-
-  return (
-    <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="none"
-        stroke={BORDER}
-        strokeWidth={strokeWidth}
-      />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="none"
-        stroke={progress === 100 ? GREEN : BLUE}
-        strokeWidth={strokeWidth}
-        strokeDasharray={circumference}
-        strokeDashoffset={offset}
-        strokeLinecap="round"
-        style={{
-          transition: 'stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.3s',
-          filter: progress === 100 ? 'drop-shadow(0 0 6px rgba(63,185,80,0.5))' : 'none',
-        }}
-      />
-    </svg>
   )
 }
 
@@ -129,6 +161,16 @@ function PatternCard({
 }) {
   const [contentHeight, setContentHeight] = useState(0)
   const contentRef = useRef<HTMLDivElement>(null)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false
+  )
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
+    mediaQuery.addEventListener('change', handler)
+    return () => mediaQuery.removeEventListener('change', handler)
+  }, [])
 
   useEffect(() => {
     if (isOpen && contentRef.current) {
@@ -142,17 +184,19 @@ function PatternCard({
     ? Object.entries(pattern.subgroups) as [string, Problem[]][]
     : [['Problems', pattern.problems ?? []]]
 
+  const transitionDuration = prefersReducedMotion ? '0ms' : '200ms'
+
   return (
     <div
       style={{
         background: CARD,
         border: `1px solid ${BORDER}`,
-        borderRadius: 14,
+        borderRadius: 12,
         overflow: 'hidden',
-        transition: 'border-color 0.2s, box-shadow 0.2s',
+        transition: `border-color ${transitionDuration} ease`,
       }}
-      onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(88,166,255,0.3)'; e.currentTarget.style.boxShadow = '0 4px 24px rgba(88,166,255,0.08)' }}
-      onMouseLeave={e => { e.currentTarget.style.borderColor = BORDER; e.currentTarget.style.boxShadow = 'none' }}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = '#30363d' }}
+      onMouseLeave={e => { e.currentTarget.style.borderColor = BORDER }}
     >
       <button
         onClick={onToggle}
@@ -160,8 +204,8 @@ function PatternCard({
           width: '100%',
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
-          padding: '18px 20px',
+          gap: 14,
+          padding: '16px 18px',
           background: 'transparent',
           border: 'none',
           color: TEXT,
@@ -169,100 +213,63 @@ function PatternCard({
           cursor: 'pointer',
         }}
         aria-expanded={isOpen}
+        aria-controls={`${pattern.name}-content`}
       >
-        <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(88,166,255,0.12)', border: '1px solid rgba(88,166,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'transform 0.2s' }}>
-          <ProgressRing progress={pattern.progress} size={32} strokeWidth={3} />
+        <div style={{ flexShrink: 0 }}>
+          <ProgressRing progress={pattern.progress} size={40} strokeWidth={3} />
         </div>
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, letterSpacing: '-0.02em' }}>{pattern.name}</h3>
-            <span style={{
-              fontSize: 11,
-              fontWeight: 600,
-              fontFamily: MONO,
-              padding: '2px 8px',
-              borderRadius: 999,
-              background: pattern.progress === 100 ? 'rgba(63,185,80,0.15)' : 'rgba(88,166,255,0.12)',
-              color: pattern.progress === 100 ? GREEN : BLUE,
-              border: `1px solid ${pattern.progress === 100 ? 'rgba(63,185,80,0.3)' : 'rgba(88,166,255,0.25)'}`,
-            }}>
-              {pattern.progress}%
-            </span>
-          </div>
+          <h3 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 4px', letterSpacing: '-0.01em' }}>{pattern.name}</h3>
           <p style={{ color: SUBTEXT, fontSize: 13, lineHeight: 1.5, margin: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{pattern.description}</p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
           <div style={{ textAlign: 'right', minWidth: 70 }}>
-            <div style={{ color: TEXT, fontSize: 14, fontWeight: 700, fontFamily: MONO }}>
+            <div style={{ color: TEXT, fontSize: 13, fontWeight: 600, fontFamily: MONO }}>
               {pattern.completedProblems} / {pattern.totalProblems}
             </div>
             <div style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>completed</div>
           </div>
-          <svg
-            width={20}
-            height={20}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={MUTED}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          <ChevronDown
+            size={18}
+            color={MUTED}
             style={{
-              transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              transition: `transform ${transitionDuration} cubic-bezier(0.4, 0, 0.2, 1)`,
               transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+              flexShrink: 0,
             }}
-          >
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
+          />
         </div>
       </button>
 
-      <div style={{ overflow: 'hidden', transition: 'height 0.3s cubic-bezier(0.4, 0, 0.2, 1)', height: isOpen ? contentHeight : 0 }}>
-        <div ref={contentRef} style={{ padding: '0 20px 20px' }}>
-          <div style={{
-            height: 4,
-            background: 'linear-gradient(90deg, transparent, rgba(88,166,255,0.15), transparent)',
-            borderRadius: 2,
-            marginBottom: 16,
-          }}>
-            <div
-              style={{
-                height: '100%',
-                width: `${pattern.progress}%`,
-                background: pattern.progress === 100
-                  ? 'linear-gradient(90deg, #3fb950, #58a6ff)'
-                  : GRADIENT,
-                borderRadius: 2,
-                transition: 'width 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
-              }}
-            />
-          </div>
-
+      <div
+        id={`${pattern.name}-content`}
+        style={{
+          overflow: 'hidden',
+          transition: `height ${transitionDuration} cubic-bezier(0.4, 0, 0.2, 1)`,
+          height: isOpen ? contentHeight : 0,
+        }}
+      >
+        <div ref={contentRef} style={{ padding: '0 18px 18px', borderTop: `1px solid ${BORDER}` }}>
           {subgroups.map(([groupName, problems]) => (
-            <div key={groupName} style={{ marginBottom: 20 }}>
+            <div key={groupName} style={{ marginBottom: 16 }}>
               <div style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                padding: '8px 12px',
-                margin: '0 -12px 12px',
+                padding: '6px 10px',
+                margin: '0 -8px 10px',
                 background: 'rgba(22,27,34,0.5)',
-                borderRadius: 8,
-                borderLeft: '3px solid',
-                borderLeftColor: groupName.includes('Fixed') || groupName.includes('Level') || groupName.includes('Take') || groupName.includes('Topological') ? BLUE :
-                  groupName.includes('Variable') || groupName.includes('Construction') || groupName.includes('Infinite') || groupName.includes('Union') ? PURPLE :
-                    groupName.includes('Height') || groupName.includes('Longest') || groupName.includes('Graph') ? GREEN : GOLD,
+                borderRadius: 6,
               }}>
-                <span style={{ fontSize: 10, fontWeight: 700, fontFamily: MONO, letterSpacing: '0.08em', textTransform: 'uppercase', color: SUBTEXT }}>{groupName}</span>
+                <span style={{ fontSize: 10, fontWeight: 600, fontFamily: MONO, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED }}>{groupName}</span>
                 <span style={{ marginLeft: 'auto', color: MUTED, fontSize: 11, fontFamily: MONO }}>{problems.length} problems</span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {problems.map((problem) => {
                   const completed = isProblemCompleted(problem, completedUrls, completedTitles)
-                  const diffColor = getDifficultyColor(problem.title)
 
                   return (
                     <button
@@ -271,88 +278,78 @@ function PatternCard({
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 12,
-                        padding: '12px 14px',
-                        background: completed ? 'rgba(63,185,80,0.06)' : 'rgba(22,27,34,0.4)',
-                        border: `1px solid ${completed ? 'rgba(63,185,80,0.2)' : BORDER}`,
-                        borderRadius: 10,
+                        gap: 10,
+                        padding: '10px 12px',
+                        background: completed ? 'rgba(63,185,80,0.05)' : 'transparent',
+                        border: `1px solid ${completed ? 'rgba(63,185,80,0.15)' : 'transparent'}`,
+                        borderRadius: 8,
                         cursor: 'pointer',
                         textAlign: 'left',
-                        transition: 'all 0.15s ease',
+                        transition: 'background 0.1s, border-color 0.1s',
                         width: '100%',
                       }}
                       onMouseEnter={e => {
-                        e.currentTarget.style.background = completed ? 'rgba(63,185,80,0.1)' : 'rgba(88,166,255,0.05)'
-                        e.currentTarget.style.borderColor = completed ? 'rgba(63,185,80,0.3)' : 'rgba(88,166,255,0.3)'
-                        e.currentTarget.style.transform = 'translateX(2px)'
+                        e.currentTarget.style.background = completed ? 'rgba(63,185,80,0.08)' : 'rgba(255,255,255,0.02)'
+                        e.currentTarget.style.borderColor = completed ? 'rgba(63,185,80,0.2)' : BORDER
                       }}
                       onMouseLeave={e => {
-                        e.currentTarget.style.background = completed ? 'rgba(63,185,80,0.06)' : 'rgba(22,27,34,0.4)'
-                        e.currentTarget.style.borderColor = completed ? 'rgba(63,185,80,0.2)' : BORDER
-                        e.currentTarget.style.transform = 'translateX(0)'
+                        e.currentTarget.style.background = completed ? 'rgba(63,185,80,0.05)' : 'transparent'
+                        e.currentTarget.style.borderColor = completed ? 'rgba(63,185,80,0.15)' : 'transparent'
                       }}
                     >
                       <Checkbox checked={completed} onChange={() => onProblemToggle(problem)} />
 
-                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: 2,
-                          background: diffColor,
-                          boxShadow: `0 0 8px ${diffColor}60`,
-                          flexShrink: 0,
-                        }} />
-                        <span style={{
-                          color: completed ? GREEN : TEXT,
-                          fontSize: 13.5,
-                          fontWeight: completed ? 600 : 500,
-                          textDecoration: completed ? 'line-through' : 'none',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          transition: 'color 0.15s',
-                        }}>
-                          {problem.title}
-                        </span>
-                      </div>
+                      <span style={{
+                        flex: 1,
+                        minWidth: 0,
+                        color: completed ? GREEN : TEXT,
+                        fontSize: 13,
+                        fontWeight: completed ? 500 : 400,
+                        textDecoration: completed ? 'line-through' : 'none',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        transition: 'color 0.1s',
+                      }}>
+                        {problem.title}
+                      </span>
 
                       <a
                         href={problem.leetcode_url}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={e => e.stopPropagation()}
+                        aria-label={`Open ${problem.title} on LeetCode`}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 6,
-                          padding: '6px 12px',
-                          background: 'rgba(88,166,255,0.1)',
-                          border: '1px solid rgba(88,166,255,0.2)',
-                          borderRadius: 8,
+                          gap: 5,
+                          padding: '5px 10px',
+                          background: 'rgba(88,166,255,0.08)',
+                          border: '1px solid rgba(88,166,255,0.15)',
+                          borderRadius: 6,
                           color: BLUE,
-                          fontSize: 11.5,
-                          fontWeight: 600,
+                          fontSize: 11,
+                          fontWeight: 500,
                           fontFamily: MONO,
                           textDecoration: 'none',
-                          transition: 'all 0.15s',
+                          transition: 'background 0.1s, border-color 0.1s',
                           flexShrink: 0,
                         }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.background = 'rgba(88,166,255,0.2)'
+                          e.currentTarget.style.background = 'rgba(88,166,255,0.15)'
                           e.currentTarget.style.borderColor = BLUE
                         }}
                         onMouseLeave={e => {
-                          e.currentTarget.style.background = 'rgba(88,166,255,0.1)'
-                          e.currentTarget.style.borderColor = 'rgba(88,166,255,0.2)'
+                          e.currentTarget.style.background = 'rgba(88,166,255,0.08)'
+                          e.currentTarget.style.borderColor = 'rgba(88,166,255,0.15)'
                         }}
                       >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                           <polyline points="15 3 21 3 21 9" />
                           <line x1="10" y1="14" x2="21" y2="3" />
                         </svg>
-                        <span>Open</span>
                       </a>
                     </button>
                   )
@@ -372,6 +369,7 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
   const [completedTitles, setCompletedTitles] = useState<Set<string>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'completed' | 'incomplete'>('all')
+  const [sortBy, setSortBy] = useState<'progress' | 'name'>('progress')
 
   const toggleSection = (name: string) => {
     setOpenSections(prev => {
@@ -400,38 +398,41 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
     })
   }
 
-  const filteredPatterns = patterns.filter(pattern => {
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase()
-      const matchesName = pattern.name.toLowerCase().includes(query)
-      const matchesDesc = pattern.description.toLowerCase().includes(query)
-      const matchesProblems = getAllProblems(pattern).some(p => p.title.toLowerCase().includes(query))
-      if (!matchesName && !matchesDesc && !matchesProblems) return false
-    }
+  const filteredPatterns = patterns
+    .filter(pattern => {
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase()
+        const matchesName = pattern.name.toLowerCase().includes(query)
+        const matchesDesc = pattern.description.toLowerCase().includes(query)
+        const matchesProblems = getAllProblems(pattern).some(p => p.title.toLowerCase().includes(query))
+        if (!matchesName && !matchesDesc && !matchesProblems) return false
+      }
 
-    if (filter === 'completed' && pattern.progress !== 100) return false
-    if (filter === 'incomplete' && pattern.progress === 100) return false
+      if (filter === 'completed' && pattern.progress !== 100) return false
+      if (filter === 'incomplete' && pattern.progress === 100) return false
 
-    return true
-  })
+      return true
+    })
+    .sort((a, b) => {
+      if (sortBy === 'progress') {
+        return b.progress - a.progress
+      }
+      return a.name.localeCompare(b.name)
+    })
 
   const completedPatterns = patterns.filter(p => p.progress === 100).length
+
+  const controlHeight = 44
 
   return (
     <div style={{ minHeight: '100vh', background: BG, color: TEXT, fontFamily: '"Inter", system-ui, sans-serif' }}>
       <style jsx global>{`
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(12px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes pulseRing {
-          0% { box-shadow: 0 0 0 0 rgba(88,166,255,0.4); }
-          70% { box-shadow: 0 0 0 12px rgba(88,166,255,0); }
-          100% { box-shadow: 0 0 0 0 rgba(88,166,255,0); }
-        }
-        @keyframes shimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
         }
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: #0d1117; }
@@ -440,53 +441,66 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
       `}</style>
 
       <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 24px 60px' }}>
-        {/* Header with Analytics */}
-        <div style={{ marginBottom: '32px', animation: 'fadeInUp 0.5s ease-out' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, fontFamily: MONO, letterSpacing: '0.12em', textTransform: 'uppercase', color: BLUE, background: 'rgba(88,166,255,0.1)', padding: '4px 10px', borderRadius: 999, border: '1px solid rgba(88,166,255,0.2)' }}>
-                  DISCOVER
-                </span>
-                <span style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>{patterns.length} Patterns</span>
-              </div>
-              <h1 style={{ fontSize: 32, fontWeight: 800, margin: '0 0 6px', letterSpacing: '-0.03em', background: 'linear-gradient(135deg, #e6edf3, #8b949e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                Explore Patterns
-              </h1>
-              <p style={{ color: SUBTEXT, fontSize: 15, margin: 0, maxWidth: 500 }}>
-                Master DSA patterns with curated problem sets. Track your progress and mark problems as complete.
-              </p>
-            </div>
+        {/* Header */}
+        <div style={{ marginBottom: '32px' }}>
+          <div style={{ marginBottom: 20 }}>
+            <h1 style={{ fontSize: 28, fontWeight: 700, margin: '0 0 4px', letterSpacing: '-0.02em' }}>
+              Explore Patterns
+            </h1>
+            <p style={{ color: SUBTEXT, fontSize: 14, margin: 0, maxWidth: 500 }}>
+              Master DSA patterns with curated problem sets. Track your progress and mark problems as complete.
+            </p>
+          </div>
 
-            {/* Overall Progress Ring */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexShrink: 0 }}>
-              <div style={{ position: 'relative' }}>
-                <ProgressRing progress={overallProgress} size={72} strokeWidth={5} />
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
-                  <span style={{ fontSize: 20, fontWeight: 800, fontFamily: MONO, color: overallProgress === 100 ? GREEN : TEXT }}>{overallProgress}%</span>
-                  <span style={{ fontSize: 10, fontFamily: MONO, color: MUTED }}>Complete</span>
-                </div>
+          {/* Stats Row */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 32, flexWrap: 'wrap', marginBottom: 24 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <div style={{ color: TEXT, fontSize: 24, fontWeight: 700, fontFamily: MONO }}>
+                {totalCompleted} / {totalProblems}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'right' }}>
-                <div>
-                  <div style={{ color: TEXT, fontSize: 22, fontWeight: 800, fontFamily: MONO }}>{totalCompleted} / {totalProblems}</div>
-                  <div style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>Problems Solved</div>
-                </div>
-                <div>
-                  <div style={{ color: PURPLE, fontSize: 22, fontWeight: 800, fontFamily: MONO }}>{completedPatterns} / {patterns.length}</div>
-                  <div style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>Patterns Mastered</div>
-                </div>
+              <div style={{ color: MUTED, fontSize: 12, fontFamily: MONO }}>Problems Solved</div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <div style={{ color: TEXT, fontSize: 24, fontWeight: 700, fontFamily: MONO }}>
+                {completedPatterns} / {patterns.length}
               </div>
+              <div style={{ color: MUTED, fontSize: 12, fontFamily: MONO }}>Patterns Mastered</div>
             </div>
           </div>
 
-          {/* Search & Filter Bar */}
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ position: 'relative', flex: 1, minWidth: 280, maxWidth: 420 }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
+          {/* Overall Progress Bar */}
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ color: SUBTEXT, fontSize: 12, fontFamily: MONO, fontWeight: 500 }}>Overall Progress</span>
+              <span style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>{overallProgress}% complete</span>
+            </div>
+            <div style={{ height: 8, background: '#0d1117', border: `1px solid ${BORDER}`, borderRadius: 999, overflow: 'hidden' }}>
+              <div
+                style={{
+                  height: '100%',
+                  width: `${overallProgress}%`,
+                  background: overallProgress === 100 ? GREEN : BLUE,
+                  borderRadius: 999,
+                  transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+                }}
+                role="progressbar"
+                aria-valuenow={overallProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Overall progress"
+              />
+            </div>
+          </div>
+
+          {/* Controls */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ position: 'relative', flex: 1, minWidth: 260 }}>
+              <Search
+                width={18}
+                height={18}
+                color={MUTED}
+                style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+              />
               <input
                 type="text"
                 placeholder="Search patterns, problems..."
@@ -494,78 +508,82 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '12px 16px 12px 44px',
+                  height: controlHeight,
+                  padding: `0 14px 0 42px`,
                   background: CARD,
                   border: `1px solid ${BORDER}`,
-                  borderRadius: 10,
+                  borderRadius: 8,
                   color: TEXT,
-                  fontSize: 13.5,
+                  fontSize: 13,
                   fontFamily: 'inherit',
                   outline: 'none',
                   transition: 'border-color 0.15s, box-shadow 0.15s',
                 }}
-                onFocus={e => { e.currentTarget.style.borderColor = BLUE; e.currentTarget.style.boxShadow = `0 0 0 3px rgba(88,166,255,0.15)` }}
+                onFocus={e => { e.currentTarget.style.borderColor = BLUE; e.currentTarget.style.boxShadow = `0 0 0 3px rgba(88,166,255,0.1)` }}
                 onBlur={e => { e.currentTarget.style.borderColor = BORDER; e.currentTarget.style.boxShadow = 'none' }}
+                aria-label="Search patterns and problems"
               />
             </div>
 
-            <div style={{ display: 'flex', gap: 6, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, padding: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 8, padding: 4, height: controlHeight }}>
               {(['all', 'incomplete', 'completed'] as const).map(f => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
                   style={{
-                    padding: '8px 16px',
+                    height: '100%',
+                    padding: '0 14px',
                     border: 'none',
-                    background: filter === f ? GRADIENT : 'transparent',
+                    background: filter === f ? BLUE : 'transparent',
                     color: filter === f ? BG : TEXT,
-                    borderRadius: 8,
+                    borderRadius: 6,
                     fontSize: 12,
-                    fontWeight: 600,
+                    fontWeight: 500,
                     fontFamily: 'inherit',
                     cursor: 'pointer',
-                    transition: 'all 0.15s',
+                    transition: 'background 0.15s, color 0.15s',
                     whiteSpace: 'nowrap',
+                    display: 'flex',
+                    alignItems: 'center',
                   }}
                 >
                   {f.charAt(0).toUpperCase() + f.slice(1)}
                 </button>
               ))}
             </div>
-          </div>
-        </div>
 
-        {/* Overall Progress Bar */}
-        <div style={{ marginBottom: 28, animation: 'fadeInUp 0.5s ease-out 0.1s both' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ width: 10, height: 10, borderRadius: 2, background: GRADIENT }} />
-              <span style={{ color: SUBTEXT, fontSize: 12, fontFamily: MONO, fontWeight: 600 }}>Overall Progress</span>
-            </div>
-            <span style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>{overallProgress}% complete</span>
-          </div>
-          <div style={{ height: 10, background: '#0d1117', border: `1px solid ${BORDER}`, borderRadius: 999, overflow: 'hidden', position: 'relative' }}>
-            <div
-              style={{
-                height: '100%',
-                width: `${overallProgress}%`,
-                background: overallProgress === 100
-                  ? 'linear-gradient(90deg, #3fb950, #58a6ff)'
-                  : GRADIENT,
-                borderRadius: 999,
-                transition: 'width 0.8s cubic-bezier(0.4, 0, 0.2, 1)',
-                position: 'relative',
-              }}
-            >
-              {overallProgress > 5 && overallProgress < 100 && (
-                <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent)',
-                  backgroundSize: '200% 100%',
-                  animation: 'shimmer 1.5s infinite',
-                }} />
-              )}
+            <div style={{ position: 'relative', height: controlHeight }}>
+              <select
+                value={sortBy}
+                onChange={e => setSortBy(e.target.value as 'progress' | 'name')}
+                style={{
+                  height: '100%',
+                  padding: '0 36px 0 14px',
+                  background: CARD,
+                  border: `1px solid ${BORDER}`,
+                  borderRadius: 8,
+                  color: TEXT,
+                  fontSize: 12,
+                  fontWeight: 500,
+                  fontFamily: 'inherit',
+                  cursor: 'pointer',
+                  appearance: 'none',
+                  outline: 'none',
+                  transition: 'border-color 0.15s',
+                }}
+                onFocus={e => { e.currentTarget.style.borderColor = BLUE; e.currentTarget.style.boxShadow = `0 0 0 3px rgba(88,166,255,0.1)` }}
+                onBlur={e => { e.currentTarget.style.borderColor = BORDER; e.currentTarget.style.boxShadow = 'none' }}
+                aria-label="Sort patterns by"
+              >
+                <option value="progress">Progress</option>
+                <option value="name">Name</option>
+              </select>
+              <ArrowUpDown
+                width={16}
+                height={16}
+                color={MUTED}
+                style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+              />
             </div>
           </div>
         </div>
@@ -574,8 +592,8 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))',
-            gap: 16,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
+            gap: 14,
           }}
           role="list"
           aria-label="DSA Patterns"
@@ -585,19 +603,19 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
               style={{
                 gridColumn: '1 / -1',
                 textAlign: 'center',
-                padding: '80px 20px',
+                padding: '60px 20px',
                 background: CARD,
                 border: `1px dashed ${BORDER}`,
-                borderRadius: 16,
+                borderRadius: 12,
               }}
             >
-              <div style={{ fontSize: 48, marginBottom: 16 }}>🔍</div>
-              <h3 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700 }}>No patterns found</h3>
+              <Search width={48} height={48} color={MUTED} style={{ marginBottom: 12, opacity: 0.5 }} />
+              <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600 }}>No patterns found</h3>
               <p style={{ color: SUBTEXT, margin: 0 }}>Try adjusting your search or filter to find what you&apos;re looking for.</p>
             </div>
           ) : (
-            filteredPatterns.map((pattern, index) => (
-              <div key={pattern.name} style={{ animation: `fadeInUp 0.4s ease-out ${Math.min(index * 0.05, 0.3)}s both` }}>
+            filteredPatterns.map((pattern) => (
+              <div key={pattern.name}>
                 <PatternCard
                   pattern={pattern}
                   isOpen={openSections.has(pattern.name)}
@@ -612,47 +630,16 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
         </div>
 
         {filteredPatterns.length > 0 && (
-          <div style={{ marginTop: 32, textAlign: 'center', animation: 'fadeInUp 0.5s ease-out 0.3s both' }}>
-            <p style={{ color: MUTED, fontSize: 13, fontFamily: MONO }}>
+          <div style={{ marginTop: 28, textAlign: 'center' }}>
+            <p style={{ color: MUTED, fontSize: 12, fontFamily: MONO }}>
               {filteredPatterns.length} of {patterns.length} patterns shown
               {searchQuery && ` · filtered by "${searchQuery}"`}
               {filter !== 'all' && ` · ${filter}`}
+              {sortBy !== 'progress' && ` · sorted by ${sortBy}`}
             </p>
           </div>
         )}
-
-        {/* Footer Stats */}
-        <div style={{ marginTop: 40, paddingTop: 24, borderTop: `1px solid ${BORDER}`, animation: 'fadeInUp 0.5s ease-out 0.4s both' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 16 }}>
-            <StatCard label="Total Problems" value={totalProblems} color={BLUE} icon="📚" />
-            <StatCard label="Completed" value={totalCompleted} color={GREEN} icon="✅" />
-            <StatCard label="Remaining" value={totalProblems - totalCompleted} color={GOLD} icon="⏳" />
-            <StatCard label="Patterns" value={patterns.length} color={PURPLE} icon="🎯" />
-            <StatCard label="Mastered" value={completedPatterns} color={GREEN} icon="🏆" />
-            <StatCard label="Progress" value={`${overallProgress}%`} color={overallProgress === 100 ? GREEN : BLUE} icon="📈" />
-          </div>
-        </div>
       </main>
-    </div>
-  )
-}
-
-function StatCard({ label, value, color, icon }: { label: string; value: string | number; color: string; icon: string }) {
-  return (
-    <div style={{
-      background: `linear-gradient(135deg, ${CARD}, ${BG})`,
-      border: `1px solid ${BORDER}`,
-      borderRadius: 12,
-      padding: '20px 16px',
-      textAlign: 'center',
-      transition: 'border-color 0.2s, transform 0.2s',
-    }}
-    onMouseEnter={e => { e.currentTarget.style.borderColor = `${color}50`; e.currentTarget.style.transform = 'translateY(-2px)' }}
-    onMouseLeave={e => { e.currentTarget.style.borderColor = BORDER; e.currentTarget.style.transform = 'translateY(0)' }}
-    >
-      <div style={{ fontSize: 24, marginBottom: 8, display: 'inline-block' }}>{icon}</div>
-      <div style={{ color: TEXT, fontSize: 28, fontWeight: 800, fontFamily: MONO, lineHeight: 1, marginBottom: 4 }}>{value}</div>
-      <div style={{ color: SUBTEXT, fontSize: 11, fontFamily: MONO, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</div>
     </div>
   )
 }
