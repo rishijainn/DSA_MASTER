@@ -40,10 +40,11 @@ function isProblemCompleted(problem: Problem, completedUrls: Set<string>, comple
   return completedUrls.has(problem.leetcode_url) || completedTitles.has(problem.title.toLowerCase().replace(/[^a-z0-9]/g, ''))
 }
 
-function ProgressRing({ progress, size = 40, strokeWidth = 3 }: { progress: number; size?: number; strokeWidth?: number }) {
+function ProgressRing({ progress, size = 40, strokeWidth = 4 }: { progress: number; size?: number; strokeWidth?: number }) {
   const radius = (size - strokeWidth) / 2
   const circumference = 2 * Math.PI * radius
   const offset = circumference - (progress / 100) * circumference
+  const center = size / 2
 
   const isComplete = progress === 100
   const isEmpty = progress === 0
@@ -53,26 +54,28 @@ function ProgressRing({ progress, size = 40, strokeWidth = 3 }: { progress: numb
   else if (isEmpty) strokeColor = RING_MUTED
   else strokeColor = BLUE
 
+  const ringTransform = `rotate(-90deg ${center} ${center})`
+
   return (
     <svg
       width={size}
       height={size}
-      style={{ transform: 'rotate(-90deg)', overflow: 'visible' }}
       aria-label={`${progress}% complete`}
       role="img"
     >
       <circle
-        cx={size / 2}
-        cy={size / 2}
+        cx={center}
+        cy={center}
         r={radius}
         fill="none"
         stroke={RING_TRACK}
         strokeWidth={strokeWidth}
+        transform={ringTransform}
       />
       {!isEmpty && (
         <circle
-          cx={size / 2}
-          cy={size / 2}
+          cx={center}
+          cy={center}
           r={radius}
           fill="none"
           stroke={strokeColor}
@@ -80,14 +83,15 @@ function ProgressRing({ progress, size = 40, strokeWidth = 3 }: { progress: numb
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
+          transform={ringTransform}
           style={{
             transition: 'stroke-dashoffset 0.4s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.2s',
           }}
         />
       )}
       <text
-        x={size / 2}
-        y={size / 2 + 4}
+        x={center}
+        y={center + 4}
         textAnchor="middle"
         dominantBaseline="central"
         fontFamily={MONO}
@@ -123,8 +127,8 @@ function Checkbox({ checked, onChange }: { checked: boolean; onChange: () => voi
         width: 18,
         height: 18,
         borderRadius: 4,
-        border: `2px solid ${checked ? GREEN : BORDER}`,
-        background: checked ? GREEN : 'transparent',
+        border: `2px solid ${checked ? BLUE : BORDER}`,
+        background: checked ? BLUE : 'transparent',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -136,7 +140,7 @@ function Checkbox({ checked, onChange }: { checked: boolean; onChange: () => voi
       aria-label={checked ? 'Mark as incomplete' : 'Mark as complete'}
     >
       {checked && (
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0d1117" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="20 6 9 17 4 12" />
         </svg>
       )}
@@ -184,6 +188,14 @@ function PatternCard({
     ? Object.entries(pattern.subgroups) as [string, Problem[]][]
     : [['Problems', pattern.problems ?? []]]
 
+  const allPatternProblems = getAllProblems(pattern)
+  const completedCount = allPatternProblems.filter(p =>
+    isProblemCompleted(p, completedUrls, completedTitles)
+  ).length
+  const ringProgress = allPatternProblems.length > 0
+    ? Math.round((completedCount / allPatternProblems.length) * 100)
+    : 0
+
   const transitionDuration = prefersReducedMotion ? '0ms' : '200ms'
 
   return (
@@ -216,7 +228,7 @@ function PatternCard({
         aria-controls={`${pattern.name}-content`}
       >
         <div style={{ flexShrink: 0 }}>
-          <ProgressRing progress={pattern.progress} size={40} strokeWidth={3} />
+          <ProgressRing progress={ringProgress} size={40} />
         </div>
 
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -227,7 +239,7 @@ function PatternCard({
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
           <div style={{ textAlign: 'right', minWidth: 70 }}>
             <div style={{ color: TEXT, fontSize: 13, fontWeight: 600, fontFamily: MONO }}>
-              {pattern.completedProblems} / {pattern.totalProblems}
+              {completedCount} / {allPatternProblems.length}
             </div>
             <div style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>completed</div>
           </div>
@@ -251,7 +263,17 @@ function PatternCard({
           height: isOpen ? contentHeight : 0,
         }}
       >
-        <div ref={contentRef} style={{ padding: '0 18px 18px', borderTop: `1px solid ${BORDER}` }}>
+        <div ref={contentRef} style={{ padding: '0 18px 8px', borderTop: `1px solid ${BORDER}` }}>
+          {pattern.description && (
+            <p style={{
+              color: SUBTEXT,
+              fontSize: 13,
+              lineHeight: 1.5,
+              margin: '0 0 16px',
+            }}>
+              {pattern.description}
+            </p>
+          )}
           {subgroups.map(([groupName, problems]) => (
             <div key={groupName} style={{ marginBottom: 16 }}>
               <div style={{
@@ -267,7 +289,7 @@ function PatternCard({
                 <span style={{ marginLeft: 'auto', color: MUTED, fontSize: 11, fontFamily: MONO }}>{problems.length} problems</span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="problem-grid">
                 {problems.map((problem) => {
                   const completed = isProblemCompleted(problem, completedUrls, completedTitles)
 
@@ -302,10 +324,10 @@ function PatternCard({
                       <span style={{
                         flex: 1,
                         minWidth: 0,
-                        color: completed ? GREEN : TEXT,
+                        color: completed ? MUTED : TEXT,
                         fontSize: 13,
                         fontWeight: completed ? 500 : 400,
-                        textDecoration: completed ? 'line-through' : 'none',
+                        textDecoration: 'none',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -323,29 +345,27 @@ function PatternCard({
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 5,
-                          padding: '5px 10px',
-                          background: 'rgba(88,166,255,0.08)',
-                          border: '1px solid rgba(88,166,255,0.15)',
+                          justifyContent: 'center',
+                          width: 26,
+                          height: 26,
                           borderRadius: 6,
-                          color: BLUE,
-                          fontSize: 11,
-                          fontWeight: 500,
-                          fontFamily: MONO,
-                          textDecoration: 'none',
-                          transition: 'background 0.1s, border-color 0.1s',
+                          color: MUTED,
+                          background: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                          transition: 'background 0.1s, color 0.1s',
                           flexShrink: 0,
                         }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.background = 'rgba(88,166,255,0.15)'
-                          e.currentTarget.style.borderColor = BLUE
+                          e.currentTarget.style.background = 'rgba(88,166,255,0.1)'
+                          e.currentTarget.style.color = BLUE
                         }}
                         onMouseLeave={e => {
-                          e.currentTarget.style.background = 'rgba(88,166,255,0.08)'
-                          e.currentTarget.style.borderColor = 'rgba(88,166,255,0.15)'
+                          e.currentTarget.style.background = 'transparent'
+                          e.currentTarget.style.color = MUTED
                         }}
                       >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                           <polyline points="15 3 21 3 21 9" />
                           <line x1="10" y1="14" x2="21" y2="3" />
@@ -363,7 +383,7 @@ function PatternCard({
   )
 }
 
-export default function DiscoverClient({ patterns, totalProblems, totalCompleted, overallProgress }: Props) {
+export default function DiscoverClient({ patterns }: Props) {
   const [openSections, setOpenSections] = useState<Set<string>>(new Set())
   const [completedUrls, setCompletedUrls] = useState<Set<string>>(new Set())
   const [completedTitles, setCompletedTitles] = useState<Set<string>>(new Set())
@@ -420,9 +440,20 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
       return a.name.localeCompare(b.name)
     })
 
-  const completedPatterns = patterns.filter(p => p.progress === 100).length
-
   const controlHeight = 44
+
+  const allProblemsList = patterns.flatMap(getAllProblems)
+  const totalProblemsCount = allProblemsList.length
+  const totalCompletedCount = allProblemsList.filter(p =>
+    isProblemCompleted(p, completedUrls, completedTitles)
+  ).length
+  const overallProgressCount = totalProblemsCount > 0
+    ? Math.round((totalCompletedCount / totalProblemsCount) * 100)
+    : 0
+  const completedPatternsCount = patterns.filter(p => {
+    const ps = getAllProblems(p)
+    return ps.length > 0 && ps.every(pp => isProblemCompleted(pp, completedUrls, completedTitles))
+  }).length
 
   return (
     <div style={{ minHeight: '100vh', background: BG, color: TEXT, fontFamily: '"Inter", system-ui, sans-serif' }}>
@@ -438,6 +469,16 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
         ::-webkit-scrollbar-track { background: #0d1117; }
         ::-webkit-scrollbar-thumb { background: #21262d; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #30363d; }
+        .problem-grid {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        @media (min-width: 768px) {
+          .problem-grid {
+            grid-template-columns: repeat(2, 1fr);
+          }
+        }
       `}</style>
 
       <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 24px 60px' }}>
@@ -456,13 +497,13 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
           <div style={{ display: 'flex', alignItems: 'center', gap: 32, flexWrap: 'wrap', marginBottom: 24 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <div style={{ color: TEXT, fontSize: 24, fontWeight: 700, fontFamily: MONO }}>
-                {totalCompleted} / {totalProblems}
+                {totalCompletedCount} / {totalProblemsCount}
               </div>
               <div style={{ color: MUTED, fontSize: 12, fontFamily: MONO }}>Problems Solved</div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <div style={{ color: TEXT, fontSize: 24, fontWeight: 700, fontFamily: MONO }}>
-                {completedPatterns} / {patterns.length}
+                {completedPatternsCount} / {patterns.length}
               </div>
               <div style={{ color: MUTED, fontSize: 12, fontFamily: MONO }}>Patterns Mastered</div>
             </div>
@@ -472,19 +513,19 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
           <div style={{ marginBottom: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ color: SUBTEXT, fontSize: 12, fontFamily: MONO, fontWeight: 500 }}>Overall Progress</span>
-              <span style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>{overallProgress}% complete</span>
+              <span style={{ color: MUTED, fontSize: 11, fontFamily: MONO }}>{overallProgressCount}% complete</span>
             </div>
             <div style={{ height: 8, background: '#0d1117', border: `1px solid ${BORDER}`, borderRadius: 999, overflow: 'hidden' }}>
               <div
                 style={{
                   height: '100%',
-                  width: `${overallProgress}%`,
-                  background: overallProgress === 100 ? GREEN : BLUE,
+                  width: `${overallProgressCount}%`,
+                  background: overallProgressCount === 100 ? GREEN : BLUE,
                   borderRadius: 999,
                   transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
                 }}
                 role="progressbar"
-                aria-valuenow={overallProgress}
+                aria-valuenow={overallProgressCount}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label="Overall progress"
@@ -615,7 +656,10 @@ export default function DiscoverClient({ patterns, totalProblems, totalCompleted
             </div>
           ) : (
             filteredPatterns.map((pattern) => (
-              <div key={pattern.name}>
+              <div
+                key={pattern.name}
+                style={{ gridColumn: openSections.has(pattern.name) ? '1 / -1' : 'auto' }}
+              >
                 <PatternCard
                   pattern={pattern}
                   isOpen={openSections.has(pattern.name)}
